@@ -1,0 +1,4 @@
+schema=1
+electrobun=2.0.6
+target=macos-arm64
+source-manifest-sha256=17cd1c1e10601a92e4a1c9b2f4b133ef2eb8bad497ce52eb5d89a59ddf4cbf35
