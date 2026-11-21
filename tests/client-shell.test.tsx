@@ -107,6 +107,7 @@ const preferencesController = new PreferencesController(
 const petBridge: PetPresentationBridge = {
 	async present() {},
 	async setVisible() {},
+	async setModel() {},
 };
 const proactiveFeedbackHistoryController =
 	new ProactiveFeedbackHistoryController(

@@ -300,17 +300,16 @@ describe("Electrobun lifecycle signal forwarding", () => {
 		},
 	);
 
-	test("locks the exact Electrobun package patch in the manifest and lockfile", () => {
+	test("electrobun 2.0.6 ships the WhaleHall signal forwarder natively", () => {
 		const packageJson = JSON.parse(
 			readFileSync(join(repositoryRoot, "package.json"), "utf8"),
 		) as { patchedDependencies?: Record<string, string> };
-		expect(packageJson.patchedDependencies).toEqual({
-			"electrobun@1.18.1": "patches/electrobun@1.18.1.patch",
-		});
+		// Sea 维护的 electrobun 2.0.6 发布版原生携带信号转发器，1.18.1 时代的
+		// patch 已退役；不得残留与安装版本不匹配的 patch 声明。
+		expect(packageJson.patchedDependencies).toBeUndefined();
 		const lockfile = readFileSync(join(repositoryRoot, "bun.lock"), "utf8");
-		expect(lockfile).toContain(
-			'"electrobun@1.18.1": "patches/electrobun@1.18.1.patch"',
-		);
+		expect(lockfile).toContain('"electrobun": ["electrobun@2.');
+		expect(lockfile).not.toContain("patches/electrobun@1.18.1.patch");
 		assertElectrobunSignalForwarding(
 			readFileSync(
 				join(repositoryRoot, "node_modules", "electrobun", "dist", "main.js"),

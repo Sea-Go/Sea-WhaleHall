@@ -2,12 +2,21 @@
 
 use std::io;
 use whalehall_credential_helper::{
-    HelperResponse, PlatformCredentialBackend, handle_request, read_request, write_response,
+    CredentialBackend, HelperResponse, PlatformCredentialBackend, handle_request, read_request,
+    write_response,
 };
 
 fn main() {
     let response = match read_request(io::stdin().lock()) {
-        Ok(request) => handle_request(&PlatformCredentialBackend, request),
+        Ok(request) => {
+            let backend = request.request.dev_store_path.as_ref().map(|path| {
+                whalehall_credential_helper::DevFileBackend::new(std::path::PathBuf::from(path))
+            });
+            match backend {
+                Some(backend) => handle_request(&backend, request),
+                None => handle_request(&PlatformCredentialBackend, request),
+            }
+        }
         Err(code) => HelperResponse::Error(code),
     };
     let failed = matches!(response, HelperResponse::Error(_));

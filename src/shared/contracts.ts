@@ -175,6 +175,12 @@ export type PetState = {
 	action?: PetAnimationId;
 	/** Registry id resolved by the renderer; unknown ids safely fall back to whale. */
 	modelId?: string;
+	/**
+	 * dev 通道专属调试开关：true 时桌宠窗口叠加"活动区/对话区"调试框，
+	 * 可视化桌宠的可接触范围边界。仅由 Bun 侧按 runtimeChannel==="dev" 盖章，
+	 * 生产构建恒缺省，渲染器无需自行判定环境。
+	 */
+	debugOverlays?: boolean;
 	environment?: {
 		weather?: "clear" | "cloudy" | "rain" | "snow";
 		temperatureC?: number;
@@ -525,6 +531,10 @@ export type ClientRPC = {
 			setPetVisible: {
 				params: { visible: boolean };
 				response: { visible: boolean };
+			};
+			setPetModel: {
+				params: { modelId: string };
+				response: { modelId: string };
 			};
 			presentPetEvent: {
 				params: PetPresentationEvent;

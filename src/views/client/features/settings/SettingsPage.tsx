@@ -62,6 +62,11 @@ import {
 	SETTINGS_CATEGORY_LABELS,
 	type SettingsCategory,
 } from "./domain";
+import {
+	isPetModelChoiceId,
+	type PetModelChoiceId,
+	PET_MODEL_CHOICES,
+} from "../../../../shared/pet-actions";
 import type { PreferencesController } from "./PreferencesController";
 import "./SettingsPage.css";
 
@@ -569,6 +574,32 @@ function PetSettings({ values, disabled, onUpdate }: SettingsPanelProps) {
 							onUpdate("pet", { ...values.pet, visible: checked })
 						}
 					/>
+				}
+			/>
+			<SettingRow
+				title="桌宠形象"
+				description="切换桌宠的皮肤与配套动作表情，立即生效并保存在这台设备。"
+				control={
+					<label className="settings-select">
+						<span className="sr-only">桌宠形象</span>
+						<select
+							value={values.pet.modelId}
+							disabled={disabled}
+							onChange={(event) => {
+								const raw = event.currentTarget.value;
+								const modelId: PetModelChoiceId = isPetModelChoiceId(raw)
+									? raw
+									: "whale";
+								onUpdate("pet", { ...values.pet, modelId });
+							}}
+						>
+							{PET_MODEL_CHOICES.map((choice) => (
+								<option key={choice.id} value={choice.id}>
+									{choice.label}
+								</option>
+							))}
+						</select>
+					</label>
 				}
 			/>
 			<SettingRow

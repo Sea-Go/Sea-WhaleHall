@@ -68,6 +68,7 @@ function bridgeRecording(visible: boolean[]): PetPresentationBridge {
 		async setVisible(value) {
 			visible.push(value);
 		},
+		async setModel() {},
 	};
 }
 

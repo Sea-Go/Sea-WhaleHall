@@ -26,6 +26,7 @@ describe("ElectrobunPetPresentationBridge", () => {
 				async setVisible(value) {
 					visibility.push(value);
 				},
+				async setModel() {},
 			}),
 		});
 
@@ -47,6 +48,9 @@ describe("ElectrobunPetPresentationBridge", () => {
 					throw new Error("secret plan title and RPC endpoint");
 				},
 				async setVisible() {
+					throw new Error("private native window details");
+				},
+				async setModel() {
 					throw new Error("private native window details");
 				},
 			}),
@@ -93,6 +97,7 @@ function recordingBridge(
 			events.push(event);
 		},
 		async setVisible() {},
+		async setModel() {},
 	};
 }
 

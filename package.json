@@ -9,7 +9,7 @@
 		"dev": "electrobun dev --watch",
 		"dev:hmr": "concurrently -k -n vite,electrobun \"vite --host 127.0.0.1 --port 5173\" \"electrobun dev --watch\"",
 		"build:agent-host": "bun run scripts/build-agent-host.ts",
-		"build:views": "vite build && bun run scripts/stage-view-assets.ts",
+		"build:views": "vite build && bun run scripts/stage-view-assets.ts && bun run scripts/decode-pet-skins.ts",
 		"build:native": "bun run scripts/build-native.ts",
 		"build:canary": "electrobun build --env=canary",
 		"build:stable": "electrobun build --env=stable",
@@ -24,7 +24,8 @@
 		"check:credential-helper": "cargo fmt --all --check --manifest-path native/credential-helper/Cargo.toml && cargo clippy --locked --manifest-path native/credential-helper/Cargo.toml --all-targets -- -D warnings && bun run test:credential-helper",
 		"check:rust": "cargo fmt --all --check --manifest-path native/local-host/Cargo.toml && cargo clippy --locked --manifest-path native/local-host/Cargo.toml --workspace --all-targets -- -D warnings && cargo test --locked --manifest-path native/local-host/Cargo.toml --workspace && bun run check:credential-helper",
 		"guards": "node scripts/guards.mjs",
-		"check": "bun run guards && bun run typecheck && bun run check:rust && bun test"
+		"check": "bun run guards && bun run typecheck && bun run check:rust && bun test",
+		"render:pet-skins": "bun run scripts/render-pet-skins.ts"
 	},
 	"dependencies": {
 		"@ai-sdk/openai-compatible": "3.0.85",
@@ -40,12 +41,10 @@
 		"temporal-polyfill": "1.0.8",
 		"zod": "4.6.7"
 	},
-	"patchedDependencies": {
-		"electrobun@1.18.1": "patches/electrobun@1.18.1.patch"
-	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.5",
 		"@happy-dom/global-registrator": "21.0.4",
+		"@napi-rs/canvas": "1.1.0",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "16.3.3",
 		"@testing-library/user-event": "14.6.8",
@@ -55,6 +54,7 @@
 		"@types/three": "0.187.0",
 		"@vitejs/plugin-react": "6.2.1",
 		"concurrently": "10.0.6",
+		"gifenc": "1.0.3",
 		"happy-dom": "21.0.4",
 		"typescript": "7.0.2",
 		"vite": "8.3.6"
