@@ -8,11 +8,8 @@ import {
 	isActivitySupportContext,
 } from "../../shared/activity-support";
 import {
-	activityReflectionModelOutputSchema,
 	createActivityReflectionProviderOutputSchema,
-	createActivityReflectionRuntimeOutputSchema,
 	MAX_ACTIVITY_REFLECTION_PROMPT_CHARACTERS,
-	normalizeActivityReflectionProviderOutput,
 } from "../activity-reflection-prompt";
 import {
 	assertPlanningModelOutputForRequest,
@@ -26,6 +23,7 @@ import {
 	type ActivityReflectionWorkflowDriverInput,
 	activityReflectionWorkflowInputSchema,
 	activityReflectionWorkflowOutcomeSchema,
+	settleActivityReflectionAnswer,
 } from "./activity-reflection-workflow";
 import {
 	activitySupportAssessmentPrompt,
@@ -1517,10 +1515,6 @@ export class AgentHostRuntime {
 						signalSegmentIds,
 						candidateActivities,
 					);
-				const runtimeOutputSchema = createActivityReflectionRuntimeOutputSchema(
-					signalSegmentIds,
-					candidateActivities,
-				);
 				const nativeSkillContext =
 					await loadActivityReflectionNativeSkillContext(
 						agents.activityReflectionSkillCatalog,
@@ -1546,19 +1540,19 @@ export class AgentHostRuntime {
 						jsonPromptInjection: true,
 					},
 				});
-				const runtimeOutput = runtimeOutputSchema.safeParse(
-					normalizeActivityReflectionProviderOutput(await result.object),
+				// The reason is recorded here because a dropped answer no longer
+				// reaches the host's error log, which is where this failure was
+				// first found.
+				return settleActivityReflectionAnswer(
+					result,
+					abortSignal,
+					signalSegmentIds,
+					candidateActivities,
+					(failure) =>
+						appendSidecarDiag(
+							`reflection-output-invalid id=${failure.id} ${failure.message}`,
+						),
 				);
-				if (!runtimeOutput.success) {
-					return { kind: "invalid-output" as const };
-				}
-				const modelOutput = activityReflectionModelOutputSchema.safeParse(
-					runtimeOutput.data,
-				);
-				if (!modelOutput.success) {
-					return { kind: "invalid-output" as const };
-				}
-				return { kind: "completed" as const, modelOutput: modelOutput.data };
 			},
 		);
 	}
