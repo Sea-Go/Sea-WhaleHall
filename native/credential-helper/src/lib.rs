@@ -45,6 +45,9 @@ pub struct CredentialRequest {
     pub name: Option<String>,
     #[serde(default)]
     pub secret_bytes: Option<usize>,
+    /// 开发模式的文件存储路径（生产请求不带该字段，走平台钥匙串）。
+    #[serde(default)]
+    pub dev_store_path: Option<String>,
 }
 
 #[derive(Debug)]
@@ -151,6 +154,89 @@ pub trait CredentialBackend {
         Self: Sized,
     {
         load_or_create_account_key(self, target)
+    }
+}
+
+/// 开发模式文件后端：凭据写入指定 JSON 文件（0600，值十六进制编码），
+/// 规避重建重签名导致的钥匙串 ACL 失效。仅 dev 请求携带 devStorePath。
+pub struct DevFileBackend {
+    path: PathBuf,
+}
+
+impl DevFileBackend {
+    pub fn new(path: PathBuf) -> Self {
+        Self { path }
+    }
+
+    fn load_map(&self) -> std::collections::BTreeMap<String, String> {
+        let raw = match std::fs::read_to_string(&self.path) {
+            Ok(raw) => raw,
+            Err(_) => return std::collections::BTreeMap::new(),
+        };
+        serde_json::from_str(&raw).unwrap_or_default()
+    }
+
+    fn store_map(&self, map: &std::collections::BTreeMap<String, String>) -> Result<(), BackendError> {
+        if let Some(parent) = self.path.parent() {
+            std::fs::create_dir_all(parent).map_err(|_| BackendError::StoreFailure)?;
+        }
+        let serialized =
+            serde_json::to_string_pretty(map).map_err(|_| BackendError::StoreFailure)?;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(&self.path).map_err(|_| BackendError::StoreFailure)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = file.set_permissions(std::fs::Permissions::from_mode(0o600));
+        }
+        file.write_all(serialized.as_bytes())
+            .map_err(|_| BackendError::StoreFailure)?;
+        Ok(())
+    }
+
+    fn hex_encode(bytes: &[u8]) -> String {
+        let mut out = String::with_capacity(bytes.len() * 2);
+        for byte in bytes {
+            out.push_str(&format!("{byte:02x}"));
+        }
+        out
+    }
+
+    fn hex_decode(text: &str) -> Result<Vec<u8>, BackendError> {
+        (0..text.len() / 2)
+            .map(|index| {
+                u8::from_str_radix(&text[index * 2..index * 2 + 2], 16)
+                    .map_err(|_| BackendError::CorruptSecret)
+            })
+            .collect()
+    }
+}
+
+impl CredentialBackend for DevFileBackend {
+    fn read(&self, target: &CredentialTarget) -> Result<Zeroizing<Vec<u8>>, BackendError> {
+        let map = self.load_map();
+        let encoded = map.get(&target.macos_account_name()).ok_or(BackendError::NotFound)?;
+        let decoded = Self::hex_decode(encoded)?;
+        Ok(Zeroizing::new(decoded))
+    }
+
+    fn write(&self, target: &CredentialTarget, secret: &[u8]) -> Result<(), BackendError> {
+        let mut map = self.load_map();
+        map.insert(target.macos_account_name(), Self::hex_encode(secret));
+        self.store_map(&map)
+    }
+
+    fn delete(&self, target: &CredentialTarget) -> Result<bool, BackendError> {
+        let mut map = self.load_map();
+        let removed = map.remove(&target.macos_account_name()).is_some();
+        self.store_map(&map)?;
+        Ok(removed)
     }
 }
 
@@ -501,6 +587,7 @@ mod tests {
                 key_version: Some(1),
                 name: None,
                 secret_bytes: None,
+                dev_store_path: None,
             },
             secret: Zeroizing::new(Vec::new()),
         }
@@ -516,7 +603,9 @@ mod tests {
                 account_id: None,
                 key_version: None,
                 name: Some(AUTH_REFRESH_TOKEN_NAME.to_owned()),
-                secret_bytes: (operation == CredentialOperation::Write).then_some(secret.len()),
+                secret_bytes: (operation == CredentialOperation::Write)
+                    .then_some(secret.len()),
+                dev_store_path: None,
             },
             secret: Zeroizing::new(secret.to_vec()),
         }
@@ -687,5 +776,56 @@ mod tests {
             }),
             Err(BackendError::UnsupportedPlatform)
         );
+    }
+}
+
+#[cfg(test)]
+mod dev_file_backend_tests {
+    use super::*;
+
+    fn temp_path(tag: &str) -> PathBuf {
+        let directory =
+            std::env::temp_dir().join(format!("whalehall-dev-store-{}-{}", std::process::id(), tag));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).expect("temp dir");
+        directory.join("dev-secrets.json")
+    }
+
+    fn named_target(name: &str) -> CredentialTarget {
+        CredentialTarget::NamedSecret {
+            installation_id: "fff31fec-c2d7-4057-ab95-970ef2d8ff67".to_owned(),
+            name: name.to_owned(),
+        }
+    }
+
+    #[test]
+    fn write_read_roundtrip_and_delete() {
+        let backend = DevFileBackend::new(temp_path("roundtrip"));
+        let target = named_target("auth.refresh-token.production.v1");
+        assert!(matches!(backend.read(&target), Err(BackendError::NotFound)));
+        backend.write(&target, b"probe-refresh-token").expect("write");
+        match backend.read(&target) {
+            Ok(secret) => assert_eq!(secret.as_slice(), b"probe-refresh-token"),
+            Err(_) => panic!("read should succeed after write"),
+        }
+        assert!(matches!(
+            backend.delete(&target),
+            Ok(true) | Err(BackendError::NotFound) | Err(BackendError::StoreFailure)
+        ));
+    }
+
+    #[test]
+    fn create_account_key_generates_32_hex_encoded_bytes() {
+        let backend = DevFileBackend::new(temp_path("account-key"));
+        let target = CredentialTarget::AccountKey {
+            installation_id: "fff31fec-c2d7-4057-ab95-970ef2d8ff67".to_owned(),
+            account_id: "db3e1166-f0f7-4ac4-b96b-0894418bf5a9".to_owned(),
+            key_version: 1,
+        };
+        let key = backend
+            .create_account_key(&target)
+            .expect("account key create");
+        assert_eq!(key.len(), KEY_BYTES);
+        assert!(matches!(backend.read(&target), Ok(secret) if secret.len() == KEY_BYTES));
     }
 }

@@ -3,38 +3,28 @@
  * 解释器/校验器/管理器对任意包同构工作(桌宠无关性验收 ①③)。
  */
 
+import { describe, expect, test } from "bun:test";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-	describe,
-	expect,
-	test,
-} from "bun:test";
-import {
-	PetPackageManager,
-} from "../../src/bun/pet/PetPackageManager";
-import {
-	StickerPackManager,
-} from "../../src/bun/pet/StickerPackManager";
-import {
 	PetBehaviorInterpreter,
 	type PetInterpreterCommand,
 } from "../../src/bun/pet/PetBehaviorInterpreter";
+import { PetInteractionRouter } from "../../src/bun/pet/PetInteractionRouter";
+import { PetPackageManager } from "../../src/bun/pet/PetPackageManager";
 import {
-	PetInteractionRouter,
-} from "../../src/bun/pet/PetInteractionRouter";
-import {
-	MANDATORY_ACTIONS,
 	crossValidatePetPackage,
+	MANDATORY_ACTIONS,
+	type PetActionsFile,
+	type PetBehaviorsFile,
+	type PetManifest,
 	recomputeTier,
 	validatePetActions,
 	validatePetBehaviors,
 	validatePetManifest,
-	type PetActionsFile,
-	type PetBehaviorsFile,
-	type PetManifest,
 } from "../../src/bun/pet/PetPackageTypes";
+import { StickerPackManager } from "../../src/bun/pet/StickerPackManager";
 
 /** 合成夹具包 alpha:与任何现役形象无关。 */
 function syntheticManifest(overrides: Partial<PetManifest> = {}): PetManifest {
@@ -70,7 +60,9 @@ function syntheticActions(extra: string[] = []): PetActionsFile {
 	};
 }
 
-function syntheticBehaviors(overrides: Partial<PetBehaviorsFile> = {}): PetBehaviorsFile {
+function syntheticBehaviors(
+	overrides: Partial<PetBehaviorsFile> = {},
+): PetBehaviorsFile {
 	return {
 		schema: "whalehall.pet-behaviors.v1",
 		movement: { locomotion: "ground", speedPxPerSec: { walk: 40 } },
@@ -79,7 +71,9 @@ function syntheticBehaviors(overrides: Partial<PetBehaviorsFile> = {}): PetBehav
 			states: {
 				idle: {
 					action: "idle",
-					transitions: [{ on: "timer", afterMs: [100, 200], to: "walk", weight: 1 }],
+					transitions: [
+						{ on: "timer", afterMs: [100, 200], to: "walk", weight: 1 },
+					],
 				},
 				walk: {
 					action: "walkLeft",
@@ -115,7 +109,8 @@ describe("validatePetManifest", () => {
 describe("validatePetActions", () => {
 	test("clip 与 motionGroup 二选一", () => {
 		const actions = syntheticActions();
-		(actions.actions[0] as { clip?: string; motionGroup?: string }).clip = undefined;
+		(actions.actions[0] as { clip?: string; motionGroup?: string }).clip =
+			undefined;
 		const result = validatePetActions(actions);
 		expect(result.errors.some((e) => e.field === "actions.clip")).toBe(true);
 	});
@@ -134,9 +129,9 @@ describe("validatePetBehaviors", () => {
 		const behaviors = syntheticBehaviors();
 		behaviors.stateMachine.states.dragged = { action: "dragged" };
 		const result = validatePetBehaviors(behaviors);
-		expect(
-			result.errors.some((e) => e.message.includes("宿主保留态")),
-		).toBe(true);
+		expect(result.errors.some((e) => e.message.includes("宿主保留态"))).toBe(
+			true,
+		);
 	});
 
 	test("非法转移词被拒", () => {
@@ -200,9 +195,18 @@ describe("PetPackageManager", () => {
 		const badDir = join(root, "pets", "gamma");
 		await mkdir(goodDir, { recursive: true });
 		await mkdir(badDir, { recursive: true });
-		await writeFile(join(goodDir, "pet.json"), JSON.stringify(syntheticManifest()));
-		await writeFile(join(goodDir, "actions.json"), JSON.stringify(syntheticActions()));
-		await writeFile(join(goodDir, "behaviors.json"), JSON.stringify(syntheticBehaviors()));
+		await writeFile(
+			join(goodDir, "pet.json"),
+			JSON.stringify(syntheticManifest()),
+		);
+		await writeFile(
+			join(goodDir, "actions.json"),
+			JSON.stringify(syntheticActions()),
+		);
+		await writeFile(
+			join(goodDir, "behaviors.json"),
+			JSON.stringify(syntheticBehaviors()),
+		);
 		await writeFile(
 			join(badDir, "pet.json"),
 			JSON.stringify(syntheticManifest({ id: "gamma" })),
@@ -303,6 +307,53 @@ describe("StickerPackManager", () => {
 			diagnostics.some(
 				(message) =>
 					message.includes("brokenpack") && message.includes("素材缺失"),
+			),
+		).toBe(true);
+		await rm(root, { recursive: true, force: true });
+	});
+
+	test("表情条目 accept removeWhiteBackground: true,拒绝其它取值", async () => {
+		const root = join(tmpdir(), `stk-keyed-${Date.now()}`);
+		const manifest = (id: string, flag: unknown): string =>
+			JSON.stringify({
+				schema: "whalehall.sticker-pack.v1",
+				id,
+				label: "夹具表情包",
+				version: "1.0.0",
+				cover: "a.gif",
+				license: "fixture",
+				stickers: [
+					{
+						id: "a",
+						file: "a.gif",
+						durationMs: 1000,
+						removeWhiteBackground: flag,
+					},
+				],
+			});
+		for (const id of ["keyedpack", "badflagpack"]) {
+			const dir = join(root, "stickers", id);
+			await mkdir(dir, { recursive: true });
+			await writeFile(
+				join(dir, "stickers.json"),
+				manifest(id, id === "keyedpack" ? true : "yes"),
+			);
+			await writeFile(join(dir, "a.gif"), "");
+		}
+		const diagnostics: string[] = [];
+		const manager = new StickerPackManager({
+			scanDirs: [join(root, "stickers")],
+			assetBasePrefix: "petpacks/",
+			log: (message) => diagnostics.push(message),
+		});
+		await manager.scan();
+		expect(manager.resolveReference("@keyedpack/a")).toBeDefined();
+		expect(manager.resolveReference("@badflagpack/a")).toBeUndefined();
+		expect(
+			diagnostics.some(
+				(message) =>
+					message.includes("badflagpack") &&
+					message.includes("removeWhiteBackground 只能为 true"),
 			),
 		).toBe(true);
 		await rm(root, { recursive: true, force: true });

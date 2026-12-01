@@ -16,3 +16,9 @@ __pycache__/
 .pytest_cache/
 .idea/
 .vscode/
+
+# 皮肤帧为构建产物：源是 src/views/pet/skins/pet/deepseek/<clip>.gif，
+# 由 decode-pet-skins.ts 解帧直写 dist/views/pet/deepseek/（dist/ 已整体忽略）
+.claude/
+.hutch/
+.cottontail-tmp/

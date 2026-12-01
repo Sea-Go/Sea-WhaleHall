@@ -75,29 +75,118 @@ export const RESERVED_BEHAVIOR_STATES = [
 
 /** 参考词表:历史动作目录中除必备外的动作,包作者自选取用。 */
 export const REFERENCE_VOCABULARY = [
-	"stopWalking", "runLeft", "runRight", "jump", "takeOff", "land",
-	"fallDown", "recoverFromFall", "lieDown", "riseFromLie", "slide",
-	"climbScreenEdge", "holdWindowEdge", "peekFromEdge", "fallFromHeight",
-	"pushedByWindow", "doubleClick", "rapidClickAnnoyed", "hoverLookAtPointer",
-	"trackPointerGaze", "dragStruggle", "petHead", "pokeFace", "pokeBody",
-	"chasedByPointer", "catchPointer", "sitOnPointer", "pushPointerAway",
-	"happy", "laugh", "shy", "angry", "wronged", "sad", "cry", "surprised",
-	"afraid", "confused", "bored", "sleepy", "proud", "impatient",
-	"expectant", "loveReaction", "eat", "drink", "receiveFood", "refuseFood",
-	"full", "hungry", "bathe", "dryOff", "groom", "playToy", "readBook",
-	"usePhone", "listenMusic", "exercise", "sick", "takeMedicine",
-	"recoverEnergy", "levelUp", "receiveGift", "unwrapGift", "changeOutfit",
-	"remindUser", "holdSign", "knockScreen", "pointNotification", "think",
-	"searching", "loading", "answerQuestion", "recordTodo", "startPomodoro",
-	"focus", "breakReminder", "alarm", "taskComplete", "operationFailed",
-	"networkDisconnected", "updateComplete", "morningWakeUp", "lunchTime",
-	"eveningSleepy", "lateNightRestReminder", "birthdayCelebrate",
-	"holidayAction", "rainUmbrella", "winterShiver", "summerFan",
-	"idleSelfEntertainment", "welcomeUserBack", "overworkRestReminder",
-	"hiddenEasterEgg", "enterToIdle", "idleToWalk", "walkToIdle",
-	"walkToTurn", "turnToWalk", "idleToSit", "sitToIdle", "idleToSleep",
-	"sleepToWake", "dragToDrop", "takeOffToAirborne", "airborneToLand",
-	"idleToExit", "sittingLoop", "lyingLoop", "airborneLoop", "heldLoop",
+	"stopWalking",
+	"runLeft",
+	"runRight",
+	"jump",
+	"takeOff",
+	"land",
+	"fallDown",
+	"recoverFromFall",
+	"lieDown",
+	"riseFromLie",
+	"slide",
+	"climbScreenEdge",
+	"holdWindowEdge",
+	"peekFromEdge",
+	"fallFromHeight",
+	"pushedByWindow",
+	"doubleClick",
+	"rapidClickAnnoyed",
+	"hoverLookAtPointer",
+	"trackPointerGaze",
+	"dragStruggle",
+	"petHead",
+	"pokeFace",
+	"pokeBody",
+	"chasedByPointer",
+	"catchPointer",
+	"sitOnPointer",
+	"pushPointerAway",
+	"happy",
+	"laugh",
+	"shy",
+	"angry",
+	"wronged",
+	"sad",
+	"cry",
+	"surprised",
+	"afraid",
+	"confused",
+	"bored",
+	"sleepy",
+	"proud",
+	"impatient",
+	"expectant",
+	"loveReaction",
+	"eat",
+	"drink",
+	"receiveFood",
+	"refuseFood",
+	"full",
+	"hungry",
+	"bathe",
+	"dryOff",
+	"groom",
+	"playToy",
+	"readBook",
+	"usePhone",
+	"listenMusic",
+	"exercise",
+	"sick",
+	"takeMedicine",
+	"recoverEnergy",
+	"levelUp",
+	"receiveGift",
+	"unwrapGift",
+	"changeOutfit",
+	"remindUser",
+	"holdSign",
+	"knockScreen",
+	"pointNotification",
+	"think",
+	"searching",
+	"loading",
+	"answerQuestion",
+	"recordTodo",
+	"startPomodoro",
+	"focus",
+	"breakReminder",
+	"alarm",
+	"taskComplete",
+	"operationFailed",
+	"networkDisconnected",
+	"updateComplete",
+	"morningWakeUp",
+	"lunchTime",
+	"eveningSleepy",
+	"lateNightRestReminder",
+	"birthdayCelebrate",
+	"holidayAction",
+	"rainUmbrella",
+	"winterShiver",
+	"summerFan",
+	"idleSelfEntertainment",
+	"welcomeUserBack",
+	"overworkRestReminder",
+	"hiddenEasterEgg",
+	"enterToIdle",
+	"idleToWalk",
+	"walkToIdle",
+	"walkToTurn",
+	"turnToWalk",
+	"idleToSit",
+	"sitToIdle",
+	"idleToSleep",
+	"sleepToWake",
+	"dragToDrop",
+	"takeOffToAirborne",
+	"airborneToLand",
+	"idleToExit",
+	"sittingLoop",
+	"lyingLoop",
+	"airborneLoop",
+	"heldLoop",
 	"hidden",
 ] as const;
 
@@ -166,7 +255,14 @@ export type PetTransitionCondition =
 				| "pointer:drop";
 			to: string;
 	  }
-	| { on: "system:enter" | "system:exit" | "system:hidden" | "system:visibility"; to: string }
+	| {
+			on:
+				| "system:enter"
+				| "system:exit"
+				| "system:hidden"
+				| "system:visibility";
+			to: string;
+	  }
 	| { on: `environment:${string}`; to: string };
 
 export interface PetBehaviorState {
@@ -208,6 +304,8 @@ export interface StickerEntry {
 	file: string;
 	durationMs: number;
 	tags?: readonly string[];
+	/** 素材是不透明浅色背景:解码成帧时去底(scripts/sticker-background.ts)。 */
+	removeWhiteBackground?: true;
 }
 
 export interface StickerPackFile {
@@ -317,7 +415,11 @@ export function validatePetManifest(
 	} else if (raw.id !== dirName) {
 		errors.push({ field: "id", message: `目录名(${dirName})必须等于 id` });
 	}
-	if (typeof raw.label !== "string" || raw.label.length < 1 || raw.label.length > 32) {
+	if (
+		typeof raw.label !== "string" ||
+		raw.label.length < 1 ||
+		raw.label.length > 32
+	) {
 		errors.push({ field: "label", message: "长度须 1..32" });
 	}
 	if (typeof raw.version !== "string" || !SEMVER_PATTERN.test(raw.version)) {
@@ -327,7 +429,10 @@ export function validatePetManifest(
 		typeof raw.renderer !== "string" ||
 		!PET_RENDERER_KINDS.includes(raw.renderer as PetRendererKind)
 	) {
-		errors.push({ field: "renderer", message: `必须是 ${PET_RENDERER_KINDS.join("|")}` });
+		errors.push({
+			field: "renderer",
+			message: `必须是 ${PET_RENDERER_KINDS.join("|")}`,
+		});
 	}
 	const canvas = raw.canvas;
 	if (
@@ -338,7 +443,10 @@ export function validatePetManifest(
 		(canvas.width as number) <= 0 ||
 		(canvas.height as number) <= 0
 	) {
-		errors.push({ field: "canvas", message: "width/height/groundAnchorY 须为正数" });
+		errors.push({
+			field: "canvas",
+			message: "width/height/groundAnchorY 须为正数",
+		});
 	}
 	const sprite = raw.sprite;
 	if (
@@ -351,8 +459,14 @@ export function validatePetManifest(
 	if (raw.tier !== "full" && raw.tier !== "core") {
 		errors.push({ field: "tier", message: "必须是 full|core" });
 	}
-	if (typeof raw.fallbackAction !== "string" || raw.fallbackAction.length === 0) {
-		errors.push({ field: "fallbackAction", message: "必须是动作 id(闭包校验在跨文件阶段)" });
+	if (
+		typeof raw.fallbackAction !== "string" ||
+		raw.fallbackAction.length === 0
+	) {
+		errors.push({
+			field: "fallbackAction",
+			message: "必须是动作 id(闭包校验在跨文件阶段)",
+		});
 	}
 	if (!Array.isArray(raw.hitZones)) {
 		errors.push({ field: "hitZones", message: "必须是数组" });
@@ -367,7 +481,10 @@ export function validatePetManifest(
 				!Number.isFinite(zone.rx) ||
 				!Number.isFinite(zone.ry)
 			) {
-				errors.push({ field: "hitZones", message: `非法命中区 ${JSON.stringify(zone)}` });
+				errors.push({
+					field: "hitZones",
+					message: `非法命中区 ${JSON.stringify(zone)}`,
+				});
 			}
 		}
 	}
@@ -393,9 +510,10 @@ export function validatePetManifest(
 	};
 }
 
-export function validatePetActions(
-	raw: unknown,
-): { actions?: PetActionsFile; errors: PetPackageValidationError[] } {
+export function validatePetActions(raw: unknown): {
+	actions?: PetActionsFile;
+	errors: PetPackageValidationError[];
+} {
 	const errors: PetPackageValidationError[] = [];
 	if (!isRecord(raw)) {
 		return { errors: [{ field: "$", message: "动作表必须是对象" }] };
@@ -418,7 +536,16 @@ export function validatePetActions(
 		}
 		rejectUnknownFields(
 			entry,
-			["id", "clip", "motionGroup", "durationMs", "loop", "next", "facing", "cues"],
+			[
+				"id",
+				"clip",
+				"motionGroup",
+				"durationMs",
+				"loop",
+				"next",
+				"facing",
+				"cues",
+			],
 			errors,
 		);
 		if (typeof entry.id !== "string" || entry.id.length === 0) {
@@ -449,13 +576,19 @@ export function validatePetActions(
 			});
 		}
 		if (typeof entry.loop !== "boolean") {
-			errors.push({ field: "actions.loop", message: `动作 ${entry.id}:loop 必须是布尔` });
+			errors.push({
+				field: "actions.loop",
+				message: `动作 ${entry.id}:loop 必须是布尔`,
+			});
 		}
 		if (
 			entry.facing !== undefined &&
 			![-1, 0, 1].includes(entry.facing as number)
 		) {
-			errors.push({ field: "actions.facing", message: `动作 ${entry.id}:facing 须 -1|0|1` });
+			errors.push({
+				field: "actions.facing",
+				message: `动作 ${entry.id}:facing 须 -1|0|1`,
+			});
 		}
 	}
 	if (raw.toneMap !== undefined) {
@@ -467,7 +600,10 @@ export function validatePetActions(
 					errors.push({ field: "toneMap", message: `未知 tone ${tone}` });
 				}
 				if (typeof action !== "string" || action.length === 0) {
-					errors.push({ field: "toneMap", message: `tone ${tone} 的值必须是动作 id` });
+					errors.push({
+						field: "toneMap",
+						message: `tone ${tone} 的值必须是动作 id`,
+					});
 				}
 			}
 		}
@@ -492,7 +628,11 @@ const SYSTEM_EVENTS = [
 ] as const;
 
 function isValidTransition(value: unknown): boolean {
-	if (!isRecord(value) || typeof value.on !== "string" || typeof value.to !== "string") {
+	if (
+		!isRecord(value) ||
+		typeof value.on !== "string" ||
+		typeof value.to !== "string"
+	) {
 		return false;
 	}
 	const on = value.on;
@@ -525,9 +665,10 @@ function isValidTransition(value: unknown): boolean {
 	return false;
 }
 
-export function validatePetBehaviors(
-	raw: unknown,
-): { behaviors?: PetBehaviorsFile; errors: PetPackageValidationError[] } {
+export function validatePetBehaviors(raw: unknown): {
+	behaviors?: PetBehaviorsFile;
+	errors: PetPackageValidationError[];
+} {
 	const errors: PetPackageValidationError[] = [];
 	if (!isRecord(raw)) {
 		return { errors: [{ field: "$", message: "行为定义必须是对象" }] };
@@ -563,7 +704,10 @@ export function validatePetBehaviors(
 			movement.edges !== undefined &&
 			!["turn", "bounce", "climb", "fall"].includes(String(movement.edges))
 		) {
-			errors.push({ field: "movement.edges", message: "必须是 turn|bounce|climb|fall" });
+			errors.push({
+				field: "movement.edges",
+				message: "必须是 turn|bounce|climb|fall",
+			});
 		}
 		if (
 			movement.windowEdges !== undefined &&
@@ -582,7 +726,10 @@ export function validatePetBehaviors(
 		!isRecord(machine.states) ||
 		Object.keys(machine.states).length === 0
 	) {
-		errors.push({ field: "stateMachine", message: "须含 initial 与非空 states" });
+		errors.push({
+			field: "stateMachine",
+			message: "须含 initial 与非空 states",
+		});
 		return { errors };
 	}
 	for (const [name, state] of Object.entries(machine.states)) {
@@ -597,13 +744,20 @@ export function validatePetBehaviors(
 			errors.push({ field: `states.${name}`, message: "须含 action 字符串" });
 			continue;
 		}
-		rejectUnknownFields(state, ["action", "duration", "holdMs", "transitions"], errors);
+		rejectUnknownFields(
+			state,
+			["action", "duration", "holdMs", "transitions"],
+			errors,
+		);
 		if (
 			state.transitions !== undefined &&
 			(!Array.isArray(state.transitions) ||
 				state.transitions.some((transition) => !isValidTransition(transition)))
 		) {
-			errors.push({ field: `states.${name}.transitions`, message: "存在非法转移" });
+			errors.push({
+				field: `states.${name}.transitions`,
+				message: "存在非法转移",
+			});
 		}
 	}
 	if (raw.routines !== undefined) {
@@ -617,7 +771,10 @@ export function validatePetBehaviors(
 					!Array.isArray(routine.steps) ||
 					routine.steps.length === 0
 				) {
-					errors.push({ field: "routines", message: "例程须含 id 与非空 steps" });
+					errors.push({
+						field: "routines",
+						message: "例程须含 id 与非空 steps",
+					});
 				}
 			}
 		}
@@ -641,7 +798,11 @@ export function validateStickerPack(
 	if (!isRecord(raw)) {
 		return { errors: [{ field: "$", message: "清单必须是对象" }] };
 	}
-	requireFields(raw, ["schema", "id", "label", "version", "cover", "license", "stickers"], errors);
+	requireFields(
+		raw,
+		["schema", "id", "label", "version", "cover", "license", "stickers"],
+		errors,
+	);
 	rejectUnknownFields(
 		raw,
 		["schema", "id", "label", "version", "cover", "license", "stickers"],
@@ -673,8 +834,20 @@ export function validateStickerPack(
 				!Number.isFinite(sticker.durationMs) ||
 				(sticker.durationMs as number) <= 0
 			) {
-				errors.push({ field: "stickers", message: `非法条目 ${JSON.stringify(sticker)}` });
+				errors.push({
+					field: "stickers",
+					message: `非法条目 ${JSON.stringify(sticker)}`,
+				});
 				continue;
+			}
+			if (
+				sticker.removeWhiteBackground !== undefined &&
+				sticker.removeWhiteBackground !== true
+			) {
+				errors.push({
+					field: "stickers",
+					message: `表情 ${sticker.id}: removeWhiteBackground 只能为 true`,
+				});
 			}
 			if (seen.has(sticker.id)) {
 				errors.push({ field: "stickers", message: `表情 ${sticker.id} 重复` });
@@ -693,7 +866,9 @@ export interface PetCrossValidationInput {
 }
 
 /** 跨文件引用闭包与状态机可达性校验(标准 §4/§5)。 */
-export function crossValidatePetPackage(input: PetCrossValidationInput): PetPackageValidationError[] {
+export function crossValidatePetPackage(
+	input: PetCrossValidationInput,
+): PetPackageValidationError[] {
 	const { manifest, actions, behaviors } = input;
 	const errors: PetPackageValidationError[] = [];
 	const actionIds = new Set(actions.actions.map((action) => action.id));
@@ -706,7 +881,10 @@ export function crossValidatePetPackage(input: PetCrossValidationInput): PetPack
 	ref("fallbackAction", manifest.fallbackAction);
 	for (const action of actions.actions) {
 		if (action.clip !== undefined && manifest.renderer !== "sequence") {
-			errors.push({ field: "actions.clip", message: "非 sequence 渲染器不得用 clip" });
+			errors.push({
+				field: "actions.clip",
+				message: "非 sequence 渲染器不得用 clip",
+			});
 		}
 		if (action.motionGroup !== undefined && manifest.renderer !== "live2d") {
 			errors.push({
@@ -721,7 +899,8 @@ export function crossValidatePetPackage(input: PetCrossValidationInput): PetPack
 		}
 	}
 	for (const action of actions.actions) {
-		if (action.next !== undefined) ref(`actions.${action.id}.next`, action.next);
+		if (action.next !== undefined)
+			ref(`actions.${action.id}.next`, action.next);
 	}
 
 	const states = behaviors.stateMachine.states;
@@ -744,7 +923,8 @@ export function crossValidatePetPackage(input: PetCrossValidationInput): PetPack
 		}
 	}
 	for (const routine of behaviors.routines ?? []) {
-		for (const step of routine.steps) ref(`routines.${routine.id}`, step.action);
+		for (const step of routine.steps)
+			ref(`routines.${routine.id}`, step.action);
 	}
 	if (behaviors.emotionMap !== undefined) {
 		for (const [event, target] of Object.entries(behaviors.emotionMap)) {
@@ -767,7 +947,10 @@ export function crossValidatePetPackage(input: PetCrossValidationInput): PetPack
 	}
 	for (const name of stateNames) {
 		if (!reachable.has(name)) {
-			errors.push({ field: "stateMachine.states", message: `态 ${name} 从 initial 不可达(死态)` });
+			errors.push({
+				field: "stateMachine.states",
+				message: `态 ${name} 从 initial 不可达(死态)`,
+			});
 		}
 	}
 
@@ -783,7 +966,10 @@ export function crossValidatePetPackage(input: PetCrossValidationInput): PetPack
 }
 
 /** tier 重算(标准 §5):声明只能降不能升。 */
-export function recomputeTier(manifest: PetManifest, actions: PetActionsFile): PetTier {
+export function recomputeTier(
+	manifest: PetManifest,
+	actions: PetActionsFile,
+): PetTier {
 	const actionIds = new Set(actions.actions.map((action) => action.id));
 	if (MANDATORY_ACTIONS.some((id) => !actionIds.has(id))) return "rejected";
 	const vocabularyCoverage =
